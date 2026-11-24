@@ -281,7 +281,7 @@ def receive_telegr(resptelegr:bool, raw:bool, ser:serial.Serial, ser2:serial.Ser
                     # receive complete
                     if(settings.show_opto_rx):
                         print("rx", utils.bbbstr(inbuff))
-                    inbuff = inbuff[:pllen+4]  # make sure no tailing trash 
+                    inbuff = inbuff[:pllen + 3]  # make sure no tailing trash 
                     msgid = inbuff[2]
                     msqn = (inbuff[3] & 0xE0) >> 5
                     fctcd = inbuff[3] & 0x1F
