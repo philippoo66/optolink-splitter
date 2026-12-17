@@ -43,6 +43,8 @@ def comm_error(is_error:bool):
         comm_errors += 2
         if comm_errors >= 2 * settings.max_comm_errors:
             logger.error("Optolink comm error threshold reached - initiate re-start")
+            # reset to half threshold to allow some glitch after re-start
+            comm_errors = settings.max_comm_errors
             restart_event.set()
     elif comm_errors > 0:
         comm_errors -= 1
