@@ -39,23 +39,53 @@ command_callback = None
 
 
 def on_connect(client, userdata, flags, reason_code, properties):
+    failed = reason_code.is_failure if hasattr(reason_code, "is_failure") else reason_code != 0
+    if failed:
+        logger.warning(f"MQTT connection failed: {reason_code}")
+        return
+
+    logger.info("MQTT connected")
+
     # publish LWT online
-    client.publish(settings.mqtt_topic + "/LWT" , "online", qos=0,  retain=True)
-    # Subscribe to /set topics for writable datapoints
-    subscriptions = [
-        (settings.mqtt_topic + "/+/set", 0),
-        (settings.mqtt_topic + "/+/+/set", 0),
-        (settings.mqtt_topic + "/+/+/+/set", 0),
-    ]
-    if settings.mqtt_listen != None:
+    client.publish(settings.mqtt_topic + "/LWT", "online", qos=1, retain=True)
+
+    # subscriptions +++
+    subscriptions = []
+
+    if settings.mqtt_listen is not None:
         subscriptions.append((settings.mqtt_listen, 0))
+
+    # Subscribe to /set topics for writable datapoints
+    #subscriptions = [
+    #    (settings.mqtt_topic + "/+/set", 0),
+    #    (settings.mqtt_topic + "/+/+/set", 0),
+    #    (settings.mqtt_topic + "/+/+/+/set", 0),
+    #]
+    # ggf mal in ini 
+    min_levels = 1   # das Set-Topic selbst
+    max_levels = 3   # wenn das Set-Topic noch 1 oder 2 'Ebenen' davor hat; bei mehr bitte anpassen!
+    set_subscriptions = [
+        (settings.mqtt_topic + "/" + "/".join(["+"] * n) + "/set", 0)
+        for n in range(min_levels, max_levels + 1)
+    ]
+    subscriptions.extend(set_subscriptions)
+
     client.subscribe(subscriptions)
+
+    # make all read data getting sent again
+    reset_recent_list()
+    utils.force_poll_event.set()
+
     logger.debug(f"Subscribed to topic patterns: {subscriptions}")
+        
     
 def on_disconnect(client, userdata, flags, reason_code, properties):
     if reason_code != 0:
-        logger.warning('mqtt broker disconnected. reason_code = ' + str(reason_code))
-    client.publish(settings.mqtt_topic + "/LWT" , "offline", qos=0,  retain=True)
+        logger.warning(f"MQTT broker disconnected. reason_code = {reason_code}")
+    else:
+        logger.info("MQTT disconnected")
+    #client.publish(settings.mqtt_topic + "/LWT" , "offline", qos=0,  retain=True)  # hier nicht weil schon weg. passiert in exit_mqtt()
+
 
 def on_message(client, userdata, msg):
     logger.debug(f"MQTT recd: {msg.topic}, {msg.payload}")
@@ -87,6 +117,7 @@ def on_subscribe(client, userdata, mid, reason_code_list, properties):
     else:
         logger.info(f"MQTT Broker granted the following QoS: {reason_code_list[0].value} on {settings.mqtt_broker}")
 
+
 def on_log(client, userdata, level, buf):
     logger.info(f"MQTT [{level}]: {buf}")
 
@@ -114,7 +145,7 @@ def connect_mqtt():
     mqtt_client.on_connect = on_connect
     mqtt_client.on_disconnect = on_disconnect
     mqtt_client.on_message = on_message
-    mqtt_client.will_set(settings.mqtt_topic + "/LWT", "offline", qos=0, retain=True)
+    mqtt_client.will_set(settings.mqtt_topic + "/LWT", "offline", qos=1, retain=True)
     if(settings.mqtt_listen != None):
         mqtt_client.on_subscribe = on_subscribe
     if(settings.mqtt_logging):
@@ -192,7 +223,7 @@ def exit_mqtt():
     if mqtt_client:
         logger.info("disconnect MQTT client")
         if(mqtt_client.is_connected()):
-            mqtt_client.publish(settings.mqtt_topic + "/LWT" , "offline", qos=0,  retain=True)
+            mqtt_client.publish(settings.mqtt_topic + "/LWT" , "offline", qos=1,  retain=True)
         mqtt_client.disconnect()
 
 

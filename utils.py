@@ -21,12 +21,20 @@ from logger_util import logger
 import threading
 
 
+######################################################################################
+# +++ global things +++
 # hier zur Vermeidung von circular imports und weil hier von fast überall erreichbar
+######################################################################################
+
 # Threading-Events zur Steuerung von Neustarts und Beenden
 restart_event = threading.Event()
 shutdown_event = threading.Event()
 
+# zur Steuerung von alles neu einlesen; might be set in main thread and paho.mqtt thread
+force_poll_event = threading.Event()
 
+
+# Optolink Communication Faults handling
 comm_errors = 0
 def comm_error(is_error:bool):
     """Count OL comm errors and initiate re-start on threshold"""
@@ -38,6 +46,8 @@ def comm_error(is_error:bool):
             restart_event.set()
     elif comm_errors > 0:
         comm_errors -= 1
+
+
 
 
 

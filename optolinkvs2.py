@@ -91,12 +91,16 @@ def read_datapoint_ext(addr:int, rdlen:int, ser:serial.Serial) -> tuple[int, int
     outbuff[7] = calc_crc(outbuff)
 
     ser.reset_input_buffer()
-    # After message is send, 
     ser.write(outbuff)
     #print("R tx", utils.bbbstr(outbuff))
 
     # return retcode, addr, data
-    return receive_telegr(True, False, ser)
+    retcode, raddr, rdata = receive_telegr(True, False, ser)
+    if retcode == 0x01 and (raddr != addr or len(rdata) != rdlen):
+        logger.error(f"VS2 response mismatch: requested {addr:04X}/{rdlen}, got {raddr:04X}/{len(rdata)}")
+        utils.comm_error(True)
+        return 0xFC, raddr, rdata   # neuer Retcode "Response mismatch"
+    return retcode, raddr, rdata
 
 
 def write_datapoint(addr:int, data:bytes, ser:serial.Serial) -> bool:
@@ -122,7 +126,12 @@ def write_datapoint_ext(addr:int, data:bytes, ser:serial.Serial) -> tuple[int, i
     #print("W tx", utils.bbbstr(outbuff))
 
     # return retcode, addr, data
-    return receive_telegr(True, False, ser)
+    retcode, raddr, rdata = receive_telegr(True, False, ser)
+    if retcode == 0x01 and (raddr != addr):
+        logger.error(f"VS2 response mismatch: requested {addr:04X}, got {raddr:04X}")
+        utils.comm_error(True)
+        return 0xFC, raddr, rdata   # neuer Retcode "Response mismatch"
+    return retcode, raddr, rdata
 
 
 def do_request(ser:serial.Serial, fctcode:int, addr:int, rlen:int, data:bytes=b'', protid=0x00) -> tuple[int, int, bytearray]:
