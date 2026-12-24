@@ -14,7 +14,7 @@
    limitations under the License.
 '''
 
-VERSION = "1.11.6.0"
+VERSION = "1.11.7.1"
 
 import serial
 import time
@@ -46,7 +46,7 @@ tcp_server = None
 splitter_started = time.time()
 last_vs1_comm = 0
 
-force_poll_flag = False
+#force_poll_flag = False    # jetz in utils
 reload_poll_flag = False
 
 num_vicon_tries = 0
@@ -206,7 +206,7 @@ def tcp_connection_loop():
 
 # utils +++++++++++++++++++++++++++++
 def do_special_command(cmnd:str, source:int=1) -> bool:  # source: 1:MQTT, 2:TCP, 0:no response
-    global force_poll_flag, reload_poll_flag
+    global reload_poll_flag  #force_poll_flag, 
 
     try:
         resp =  f"{cmnd} failed"
@@ -220,7 +220,8 @@ def do_special_command(cmnd:str, source:int=1) -> bool:  # source: 1:MQTT, 2:TCP
                 mod_mqtt.reset_recent_list()
                 resp = f"recent list cleared"
         elif parts[0] in ('forcepoll',):
-            force_poll_flag = True
+            #force_poll_flag = True
+            utils.force_poll_event.set()
             resp = f"{parts[0]} triggered"
         elif parts[0] in ('reloadpoll',):   
             reload_poll_flag = True
@@ -424,7 +425,7 @@ def handle_exit(sig, frame):
 def main():
     global mod_mqtt
     global poll_pointer, poll_cycle
-    global force_poll_flag, reload_poll_flag
+    global reload_poll_flag  #force_poll_flag, 
     global num_restarts, num_vicon_tries, progr_exit_flag
 
     # Signale abfangen fuer sauberes Beenden
@@ -647,7 +648,7 @@ def main():
                     vidata = viconn_util.get_vicon_request()
                     if(vidata):
                         serOptolink.reset_input_buffer()
-                        serOptolink.write(vidata)
+                        serOptolink.write(bytes(vidata))
                         viconnlog.do_log(vidata, "M")
                         # recive response an pass bytes directly back to VitoConnect, 
                         # returns when response is complete (or error or timeout) 
@@ -668,10 +669,12 @@ def main():
                         if(poll_list.items):
                             # === action commands =================
                             # force poll including onceonlies
-                            if force_poll_flag:
+                            #if force_poll_flag:
+                            if utils.force_poll_event.is_set():
+                                utils.force_poll_event.clear()
                                 poll_pointer = 0
                                 poll_cycle = 0
-                                force_poll_flag = False
+                                #force_poll_flag = False
                                 if(mod_mqtt): 
                                     mod_mqtt.lst_force_refresh = []     # type: ignore
                             # reload poll list, including onceonlies
