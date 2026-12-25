@@ -91,7 +91,7 @@ def detect_vs1(serVicon:serial.Serial, serOpto:serial.Serial, timeout:float) -> 
                 bufferVicon.append(byte)
             viconnlog.do_log(dataVicon, "M")
             # vs1 request received?
-            if (len(bufferVicon) > 4) and (bufferVicon[0:1] == [0x01, 0xF7]):
+            if (len(bufferVicon) > 4) and (bufferVicon[0:2] == [0x01, 0xF7]):
                 expctdlen = int(bufferVicon[4])
             elif (len(bufferVicon) > 3) and (bufferVicon[0] == 0xF7):
                 expctdlen = int(bufferVicon[3])
